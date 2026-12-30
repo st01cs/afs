@@ -1,0 +1,45 @@
+name: CI
+on:
+  push:
+    branches: ['**']
+    tags-ignore: ['v[0-9]+.[0-9]+.[0-9]+']
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - run: |
+          files=$(gofmt -l .)
+          if [[ -n "$files" ]]; then echo "$files"; exit 1; fi
+      - run: go vet ./...
+      - run: go test ./...
+      - run: go test -race ./...
+      - run: go build -o afs .
+      - run: docker build -t afs:ci .
+      - name: Verify a share survives container replacement
+        shell: bash
+        run: |
+          base=http://127.0.0.1:8080
+          volume=$(docker volume create)
+          trap 'docker rm -f afs-ci; docker volume rm "$volume"' EXIT
+          start() {
+            docker run -d --name afs-ci --read-only -v "$volume:/data" \
+              -p 127.0.0.1:8080:8080 -e AFS_ALLOW_ANONYMOUS=true \
+              -e AFS_BASE_URL="$base" afs:ci
+            curl -fsS --retry 5 --retry-connrefused "$base/" -o /dev/null
+          }
+          start
+          url=$(curl -fsS -F file=@go.mod "$base/" | jq -er .url)
+          docker rm -f afs-ci
+          start
+          curl -fs "$url" | cmp go.mod -
