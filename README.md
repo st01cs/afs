@@ -139,7 +139,20 @@ Report the revision, health, limits and results without URLs or secrets.
 
 For upgrades, keep the previous image and configuration. Stop the old instance before mounting the same volume in its replacement. Roll back by starting the previous image with the original configuration and volume. Never run two instances against one directory.
 
-To **use** an existing deployment instead, give the client agent [the AFS skill](skills/afs/SKILL.md), `AFS_URL` and access to `AFS_TOKEN`. Ask it to upload a specific artifact and return the link and expiry. It needs no server access.
+## Configure the AFS agent skill
+
+Give the client agent [the AFS skill](skills/afs/SKILL.md). On the machine where the agent runs, create `~/.afsrc` with these two lines. Replace the placeholders locally. Use literal values without quotes, spaces around `=`, or `export`.
+
+```ini
+AFS_URL=https://afs.example.com
+AFS_TOKEN=your-upload-token
+```
+
+Restrict access with `chmod 600 ~/.afsrc`. Omit `AFS_TOKEN` only for an explicitly anonymous deployment. Never commit this file or paste it into chat.
+
+The skill checks `~/.afsrc` first, then `$XDG_CONFIG_HOME/.afsrc` (default `~/.config/.afsrc`). The first existing file supplies both settings. Only when neither file exists does it use environment variables. The server does not read `.afsrc`.
+
+Ask the agent to upload a specific artifact and return the link and expiry. It needs no server access.
 
 ## Configuration
 
